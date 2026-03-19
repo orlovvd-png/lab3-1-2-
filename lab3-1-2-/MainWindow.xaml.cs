@@ -10,159 +10,88 @@ namespace WpfApp
     
     public enum ShapeType { Circle, Square, Triangle }
 
-   
+    
     public class Figure
     {
         public ShapeType Type { get; set; }
         public Point Position { get; set; }
     }
 
-   
-    public interface IShapeFactory
+    
+    public abstract class ShapeFactory
     {
-        Shape CreateCircle(double size);
-        Shape CreateSquare(double size);
-        Shape CreateTriangle(double size);
+        public abstract Shape CreateShape(double size, Brush brush);
     }
 
     
-    public class LightFactory : IShapeFactory
+    public class CircleFactory : ShapeFactory
     {
-        private readonly Brush brush = Brushes.LightGray;
-
-        public Shape CreateCircle(double size) =>
-            new Ellipse
-            {
-                Width = size,
-                Height = size,
-                Fill = brush,
-                Stroke = Brushes.Black,
-                StrokeThickness = 1
-            };
-
-        public Shape CreateSquare(double size) =>
-            new Rectangle
-            {
-                Width = size,
-                Height = size,
-                Fill = brush,
-                Stroke = Brushes.Black,
-                StrokeThickness = 1
-            };
-
-        public Shape CreateTriangle(double size)
+        public override Shape CreateShape(double size, Brush brush)
         {
-            var polygon = new Polygon
+            return new Ellipse
             {
+                Width = size,
+                Height = size,
                 Fill = brush,
                 Stroke = Brushes.Black,
                 StrokeThickness = 1
             };
-            polygon.Points = new PointCollection
-            {
-                new Point(0, size),
-                new Point(size / 2, 0),
-                new Point(size, size)
-            };
-            return polygon;
         }
     }
 
     
-    public class DarkFactory : IShapeFactory
+    public class SquareFactory : ShapeFactory
     {
-        private readonly Brush brush = Brushes.DarkGray;
-
-        public Shape CreateCircle(double size) =>
-            new Ellipse { Width = size, Height = size, Fill = brush, Stroke = Brushes.Black, StrokeThickness = 1 };
-
-        public Shape CreateSquare(double size) =>
-            new Rectangle { Width = size, Height = size, Fill = brush, Stroke = Brushes.Black, StrokeThickness = 1 };
-
-        public Shape CreateTriangle(double size)
+        public override Shape CreateShape(double size, Brush brush)
         {
-            var polygon = new Polygon
+            return new Rectangle
             {
+                Width = size,
+                Height = size,
                 Fill = brush,
                 Stroke = Brushes.Black,
                 StrokeThickness = 1
             };
-            polygon.Points = new PointCollection
-            {
-                new Point(0, size),
-                new Point(size / 2, 0),
-                new Point(size, size)
-            };
-            return polygon;
         }
     }
 
     
-    public class ColorfulFactory : IShapeFactory
+    public class TriangleFactory : ShapeFactory
     {
-        private readonly Brush[] brushes =
+        public override Shape CreateShape(double size, Brush brush)
         {
-            Brushes.Red,
-            Brushes.Green,
-            Brushes.Blue,
-            Brushes.Yellow,
-            Brushes.Orange,
-            Brushes.Purple
-        };
-
-        private int nextIndex = 0;
-
-        private Brush NextBrush() => brushes[nextIndex++ % brushes.Length];
-
-        public Shape CreateCircle(double size) =>
-            new Ellipse
-            {
-                Width = size,
-                Height = size,
-                Fill = NextBrush(),
-                Stroke = Brushes.Black,
-                StrokeThickness = 1
-            };
-
-        public Shape CreateSquare(double size) =>
-            new Rectangle
-            {
-                Width = size,
-                Height = size,
-                Fill = NextBrush(),
-                Stroke = Brushes.Black,
-                StrokeThickness = 1
-            };
-
-        public Shape CreateTriangle(double size)
-        {
-            var polygon = new Polygon
-            {
-                Fill = NextBrush(),
-                Stroke = Brushes.Black,
-                StrokeThickness = 1
-            };
+            var polygon = new Polygon();
             polygon.Points = new PointCollection
             {
                 new Point(0, size),
                 new Point(size / 2, 0),
                 new Point(size, size)
             };
+            polygon.Fill = brush;
+            polygon.Stroke = Brushes.Black;
+            polygon.StrokeThickness = 1;
             return polygon;
         }
     }
 
     public partial class MainWindow : Window
     {
+      
         private const double ShapeSize = 50;
-        private const double Margin = 10;               
-        private const double StartX = 20;                
-        private const double StartY = 20;               
-        private const int GridColumns = 4;               
+        private const double Margin = 10;              
+        private const double StartX = 20;               
+        private const double StartY = 20;              
+        private const int GridColumns = 4;             
+
         
-        private IShapeFactory currentFactory;
+        private readonly CircleFactory circleFactory = new CircleFactory();
+        private readonly SquareFactory squareFactory = new SquareFactory();
+        private readonly TriangleFactory triangleFactory = new TriangleFactory();
 
+        
+        private Brush currentBrush;
 
+        
         private readonly List<Figure> figures = new List<Figure>();
 
         public MainWindow()
@@ -170,9 +99,10 @@ namespace WpfApp
             InitializeComponent();
             InitializeComboBox();
             
-            currentFactory = new LightFactory();
+            currentBrush = Brushes.LightGray;
         }
 
+        
         private void InitializeComboBox()
         {
             ThemeComboBox.Items.Add("Светлая (Light)");
@@ -181,64 +111,84 @@ namespace WpfApp
             ThemeComboBox.SelectedIndex = 0;
         }
 
-       
+        
         private void ThemeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
             switch (ThemeComboBox.SelectedIndex)
             {
                 case 0:
-                    currentFactory = new LightFactory();
+                    currentBrush = Brushes.LightGray;
                     break;
                 case 1:
-                    currentFactory = new DarkFactory();
+                    currentBrush = Brushes.DarkGray;
                     break;
                 case 2:
-                    currentFactory = new ColorfulFactory();
+                   
+                    currentBrush = null; 
                     break;
             }
             RenderFigures();
         }
 
+        
         private void CircleButton_Click(object sender, RoutedEventArgs e) => AddFigure(ShapeType.Circle);
         private void SquareButton_Click(object sender, RoutedEventArgs e) => AddFigure(ShapeType.Square);
         private void TriangleButton_Click(object sender, RoutedEventArgs e) => AddFigure(ShapeType.Triangle);
 
-       
+        
         private void AddFigure(ShapeType type)
         {
-            int index = figures.Count; 
+            int index = figures.Count;
             int row = index / GridColumns;
             int col = index % GridColumns;
 
             double x = StartX + col * (ShapeSize + Margin);
             double y = StartY + row * (ShapeSize + Margin);
 
-           
             figures.Add(new Figure { Type = type, Position = new Point(x, y) });
             RenderFigures();
         }
 
-       
+        
         private void RenderFigures()
         {
             ShapesCanvas.Children.Clear();
 
-            foreach (var fig in figures)
+            for (int i = 0; i < figures.Count; i++)
             {
+                var fig = figures[i];
                 Shape shape = null;
 
+                
+                ShapeFactory factory = null;
                 switch (fig.Type)
                 {
                     case ShapeType.Circle:
-                        shape = currentFactory.CreateCircle(ShapeSize);
+                        factory = circleFactory;
                         break;
                     case ShapeType.Square:
-                        shape = currentFactory.CreateSquare(ShapeSize);
+                        factory = squareFactory;
                         break;
                     case ShapeType.Triangle:
-                        shape = currentFactory.CreateTriangle(ShapeSize);
+                        factory = triangleFactory;
                         break;
                 }
+
+               
+                Brush brushForShape;
+                if (currentBrush == null) 
+                {
+                    
+                    Color[] colors = { Colors.Red, Colors.Green, Colors.Blue, Colors.Yellow, Colors.Orange, Colors.Purple };
+                    brushForShape = new SolidColorBrush(colors[i % colors.Length]);
+                }
+                else
+                {
+                    brushForShape = currentBrush;
+                }
+
+                
+                shape = factory.CreateShape(ShapeSize, brushForShape);
 
                 Canvas.SetLeft(shape, fig.Position.X);
                 Canvas.SetTop(shape, fig.Position.Y);
